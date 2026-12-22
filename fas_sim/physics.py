@@ -581,3 +581,25 @@ def ue_power_consumption(n_k, R_k, C_k, P_sta, P_RF, xi, B, e_sw):
             raise ValueError(f"{name} must be {'> 0' if positive else '>= 0'}, got {v!r}")
 
     return float(P_sta + n_k * P_RF + xi * B * R_k + e_sw * C_k)
+
+def ue_power_violation(P_UE, P_max_UE):
+    arrays = []
+    for name, a in (("P_UE", P_UE), ("P_max_UE", P_max_UE)):
+        a = np.asarray(a)
+        if np.iscomplexobj(a) or not (np.issubdtype(a.dtype, np.integer) or np.issubdtype(a.dtype, np.floating)):
+            raise ValueError(f"{name} must contain real numbers, got dtype {a.dtype}")
+        a = a.astype(np.float64)
+        if not np.all(np.isfinite(a)):
+            raise ValueError(f"{name} must contain finite values")
+        arrays.append(a)
+    P, Pmax = arrays
+    if np.any(P < 0):
+        raise ValueError("P_UE must be >= 0")
+    if np.any(Pmax <= 0):
+        raise ValueError("P_max_UE must be > 0")
+    try:
+        v = np.maximum(0.0, P - Pmax)
+    except ValueError:
+        raise ValueError(f"P_UE shape {P.shape} and P_max_UE shape {Pmax.shape} "
+                         "cannot be broadcast together") from None
+    return float(v) if v.ndim == 0 else v
